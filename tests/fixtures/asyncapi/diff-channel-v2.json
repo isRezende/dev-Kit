@@ -1,0 +1,18 @@
+{
+  "changes": [
+    {
+      "action": "edit",
+      "path": "/operations/publicarExemploCriado/channel/address",
+      "before": "conciliador.exemplo.criado.v1",
+      "after": "conciliador.exemplo.criado.v2",
+      "type": "unclassified"
+    },
+    {
+      "action": "edit",
+      "path": "/channels/exemploCriado/address",
+      "before": "conciliador.exemplo.criado.v1",
+      "after": "conciliador.exemplo.criado.v2",
+      "type": "breaking"
+    }
+  ]
+}

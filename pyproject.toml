@@ -1,0 +1,23 @@
+[project]
+name = "claude-dev-workspace"
+version = "3.6.0"
+description = "Workspace agnóstico de linguagem para Claude Code: time virtual, pipeline GitHub e operação (ferramentas e testes do kit)"
+requires-python = ">=3.10"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8", "pyyaml>=6", "jsonschema>=4.23", "python-hcl2>=7"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "S", "BLE", "I", "SIM", "RUF"]
+ignore = ["S603", "E501", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -p no:cacheprovider"

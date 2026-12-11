@@ -1,0 +1,32 @@
+# Gerado por dev-squad (bootstrap-stack). Actions fixadas por SHA (atualizadas pelo Dependabot).
+name: ci-{{SLUG}}
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-{{SLUG}}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: ci / {{SLUG}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: "{{DIR}}"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy .
+      - name: Testes + gate de cobertura ({{COVERAGE_MIN}}%)
+        run: |
+          {{COVERAGE}}
+      - run: uv run pip-audit

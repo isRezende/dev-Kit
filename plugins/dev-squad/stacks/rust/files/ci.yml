@@ -1,0 +1,33 @@
+# Gerado por dev-squad (bootstrap-stack). Actions fixadas por SHA (atualizadas pelo Dependabot).
+name: ci-{{SLUG}}
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-{{SLUG}}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: ci / {{SLUG}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: "{{DIR}}"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Toolchain Rust (rustup do runner; respeita rust-toolchain.toml se existir)
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Testes + gate de cobertura ({{COVERAGE_MIN}}%)
+        run: |
+          rustup component add llvm-tools-preview
+          cargo install cargo-llvm-cov --version 0.9.4 --locked
+          {{COVERAGE}}
+      - run: cargo install cargo-audit --version 0.23.0 --locked && cargo audit

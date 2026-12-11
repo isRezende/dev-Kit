@@ -1,0 +1,35 @@
+# managed-by: dev-squad (setup-github)
+name: Tarefa
+description: Unidade de trabalho implementável pelo time (humano ou dev-squad)
+labels: ["type:task"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Objetivo
+      description: O que muda para o usuário ou para o sistema, e por quê.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite
+      description: Testáveis, no formato Dado/Quando/Então. O agente transforma cada um em teste.
+      value: |
+        - [ ] Dado ..., quando ..., então ...
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto técnico
+      description: Arquivos, ADRs, contratos e restrições relevantes.
+  - type: textarea
+    id: out
+    attributes:
+      label: Fora de escopo
+  - type: dropdown
+    id: size
+    attributes:
+      label: Tamanho
+      options: ["P", "M", "G"]

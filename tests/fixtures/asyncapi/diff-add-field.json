@@ -1,0 +1,84 @@
+{
+  "changes": [
+    {
+      "action": "add",
+      "path": "/components/schemas/ExemploCriadoPayload/properties/valor",
+      "after": {
+        "type": "integer",
+        "x-parser-schema-id": "<anonymous-schema-6>"
+      },
+      "type": "unclassified"
+    },
+    {
+      "action": "add",
+      "path": "/components/schemas/ExemploCriadoPayload/required/2",
+      "isArrayIndex": true,
+      "after": "valor",
+      "type": "unclassified"
+    },
+    {
+      "action": "add",
+      "path": "/components/messages/ExemploCriado/payload/properties/valor",
+      "after": {
+        "type": "integer",
+        "x-parser-schema-id": "<anonymous-schema-6>"
+      },
+      "type": "unclassified"
+    },
+    {
+      "action": "add",
+      "path": "/components/messages/ExemploCriado/payload/required/2",
+      "isArrayIndex": true,
+      "after": "valor",
+      "type": "unclassified"
+    },
+    {
+      "action": "add",
+      "path": "/operations/publicarExemploCriado/messages/0/payload/properties/valor",
+      "after": {
+        "type": "integer",
+        "x-parser-schema-id": "<anonymous-schema-6>"
+      },
+      "type": "unclassified"
+    },
+    {
+      "action": "add",
+      "path": "/operations/publicarExemploCriado/messages/0/payload/required/2",
+      "isArrayIndex": true,
+      "after": "valor",
+      "type": "unclassified"
+    },
+    {
+      "action": "add",
+      "path": "/operations/publicarExemploCriado/channel/messages/exemploCriado/payload/properties/valor",
+      "after": {
+        "type": "integer",
+        "x-parser-schema-id": "<anonymous-schema-6>"
+      },
+      "type": "unclassified"
+    },
+    {
+      "action": "add",
+      "path": "/operations/publicarExemploCriado/channel/messages/exemploCriado/payload/required/2",
+      "isArrayIndex": true,
+      "after": "valor",
+      "type": "unclassified"
+    },
+    {
+      "action": "add",
+      "path": "/channels/exemploCriado/messages/exemploCriado/payload/properties/valor",
+      "after": {
+        "type": "integer",
+        "x-parser-schema-id": "<anonymous-schema-6>"
+      },
+      "type": "unclassified"
+    },
+    {
+      "action": "add",
+      "path": "/channels/exemploCriado/messages/exemploCriado/payload/required/2",
+      "isArrayIndex": true,
+      "after": "valor",
+      "type": "unclassified"
+    }
+  ]
+}

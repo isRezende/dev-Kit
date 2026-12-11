@@ -1,0 +1,58 @@
+# Gerado por dev-squad (bootstrap-stack). Actions fixadas por SHA (atualizadas pelo Dependabot).
+name: ci-{{SLUG}}
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-{{SLUG}}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+jobs:
+  build:
+    name: ci / {{SLUG}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: "{{DIR}}"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: {{INSTALL}}
+      - name: Lint e tipos
+        run: |
+          {{LINT}}
+      - name: Testes de unidade + gate de cobertura ({{COVERAGE_MIN}}%)
+        run: |
+          {{COVERAGE}}
+      - name: Build de produção (standalone)
+        run: |
+          npm run build
+          cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
+      - name: Navegador dos testes E2E
+        run: npx playwright install --with-deps chromium
+      - name: E2E + acessibilidade (Playwright + axe, desktop e mobile)
+        run: |
+          {{E2E}}
+      - name: Lighthouse (performance, acessibilidade, boas práticas)
+        run: |
+          {{LIGHTHOUSE}}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-{{SLUG}}
+          path: |
+            {{DIR}}/playwright-report
+            {{DIR}}/test-results
+            {{DIR}}/.lighthouseci/reports
+          retention-days: 7
+          if-no-files-found: ignore
+      - run: {{AUDIT}}

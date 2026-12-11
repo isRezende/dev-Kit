@@ -1,0 +1,82 @@
+# managed-by: dev-squad (setup-github). Remova esta linha para assumir o arquivo.
+# Contratos de API (design-first): todo PR valida as specs e bloqueia mudança incompatível.
+#   contract / lint            Spectral com .spectral.yaml (padrões do squad + OpenAPI/AsyncAPI recomendados)
+#   contract / <dir>           OpenAPI: oasdiff breaking, falha em ERR
+#   contract / <dir> (asyncapi)  AsyncAPI: asyncapi diff + gate (breaking e mudança de schema do evento)
+# Mudança incompatível intencional = nova versão (/v2 ou canal .v2) com ADR, não edição da spec existente.
+name: contract
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+permissions:
+  contents: read
+jobs:
+  lint:
+    name: contract / lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Spectral
+        env:
+          SPECS: "{{SPEC_FILES}}"
+        run: |
+          ruleset=.spectral.yaml
+          if [ ! -f "$ruleset" ]; then
+            ruleset="$RUNNER_TEMP/spectral.yaml"
+            printf 'extends:\n  - [spectral:oas, recommended]\n  - [spectral:asyncapi, recommended]\n' > "$ruleset"
+            echo "::warning::.spectral.yaml ausente: usando só os conjuntos recomendados (rode /dev-squad:api-design)"
+          fi
+          # shellcheck disable=SC2086 # lista de arquivos separada por espaço, gerada pelo setup-github
+          npx --yes @stoplight/spectral-cli@{{SPECTRAL_VERSION}} lint $SPECS --ruleset "$ruleset" --fail-severity error -f github-actions
+
+  breaking:
+    name: contract / ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: {{SPECS}}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Spec existe na base?
+        id: base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          SPEC: ${{ matrix.spec }}
+        run: |
+          if git cat-file -e "origin/${BASE_REF}:${SPEC}" 2>/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            git show "origin/${BASE_REF}:${SPEC}" > "$RUNNER_TEMP/base-spec.${SPEC##*.}"
+            echo "base=$RUNNER_TEMP/base-spec.${SPEC##*.}" >> "$GITHUB_OUTPUT"
+          else
+            echo "Spec nova em ${SPEC}: nada a comparar."; echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: OpenAPI — mudanças incompatíveis (oasdiff breaking, falha em ERR)
+        if: steps.base.outputs.exists == 'true' && matrix.kind == 'openapi'
+        uses: oasdiff/oasdiff-action/breaking@v0
+        with:
+          base: origin/${{ github.base_ref }}:${{ matrix.spec }}
+          revision: HEAD:${{ matrix.spec }}
+          fail-on: ERR
+      - uses: actions/setup-node@v7
+        if: steps.base.outputs.exists == 'true' && matrix.kind == 'asyncapi'
+        with:
+          node-version: 24
+      - name: AsyncAPI — diff e gate de compatibilidade dos eventos
+        if: steps.base.outputs.exists == 'true' && matrix.kind == 'asyncapi'
+        env:
+          SPEC: ${{ matrix.spec }}
+          BASE_SPEC: ${{ steps.base.outputs.base }}
+          CONTRACT_REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'contrato-revisado') }}
+        run: |
+          npx --yes @asyncapi/cli@{{ASYNCAPI_CLI_VERSION}} diff "$BASE_SPEC" "$SPEC" -t all -f json --no-error \
+            -s "$RUNNER_TEMP/asyncapi-diff.json"
+          python3 .github/squad/asyncapi_gate.py "$RUNNER_TEMP/asyncapi-diff.json"

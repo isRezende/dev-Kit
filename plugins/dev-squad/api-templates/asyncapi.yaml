@@ -1,0 +1,71 @@
+# Criado por dev-squad (api_contracts.py) — design-first para eventos: este arquivo é a fonte de verdade.
+# O evento "exemplo.criado" mostra os padrões do time; troque-o pelos eventos reais antes do primeiro PR.
+# Padrões: nome de evento <entidade>.<fato no passado>, versão maior no endereço do canal (.v1),
+# envelope com id do evento (deduplicação), correlação e momento da ocorrência; payload só cresce
+# com campos opcionais. Mudança incompatível = novo canal .v2, publicado em paralelo até os consumidores migrarem.
+asyncapi: 3.1.0
+info:
+  title: __TITLE__ (eventos)
+  version: 0.1.0
+  description: Eventos publicados por __SLUG__.
+  contact:
+    name: __OWNER__
+  tags:
+    - name: exemplos
+defaultContentType: application/json
+servers:
+  producao:
+    host: broker.example.com:9092
+    protocol: kafka
+    description: Substitua pelo broker real.
+channels:
+  exemploCriado:
+    address: __SLUG__.exemplo.criado.v1
+    description: Um exemplo foi criado.
+    messages:
+      exemploCriado:
+        $ref: "#/components/messages/ExemploCriado"
+operations:
+  publicarExemploCriado:
+    action: send
+    summary: Publica exemplo.criado.
+    description: Publicado pelo outbox depois do commit da transação; nunca dentro dela.
+    channel:
+      $ref: "#/channels/exemploCriado"
+    messages:
+      - $ref: "#/channels/exemploCriado/messages/exemploCriado"
+components:
+  messages:
+    ExemploCriado:
+      name: exemplo.criado
+      title: Exemplo criado
+      summary: Emitido uma vez por exemplo criado; consumidores devem ser idempotentes pelo event_id.
+      contentType: application/json
+      headers:
+        $ref: "#/components/schemas/Cabecalhos"
+      payload:
+        $ref: "#/components/schemas/ExemploCriadoPayload"
+  schemas:
+    Cabecalhos:
+      type: object
+      required: [event_id, occurred_at]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          description: Identificador único do evento (chave de deduplicação).
+        correlation_id:
+          type: string
+          description: Propaga o trace/correlação da requisição de origem.
+        occurred_at:
+          type: string
+          format: date-time
+    ExemploCriadoPayload:
+      type: object
+      required: [id, nome]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nome:
+          type: string

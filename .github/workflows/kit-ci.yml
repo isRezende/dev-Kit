@@ -1,0 +1,135 @@
+# CI do próprio kit: qualidade a cada PR; evals comportamentais semanais e sob demanda (custam tokens).
+name: kit-ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Execuções por caso"
+        default: "3"
+permissions:
+  contents: read
+concurrency:
+  group: kit-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    name: kit / quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - name: Spectral (os testes lintam os templates de contrato com ele)
+        run: npm install -g @stoplight/spectral-cli@6.17.1
+      - run: uv run pytest -q
+      - name: Actions dos templates e do kit fixadas por SHA
+        run: |
+          python3 plugins/dev-squad/scripts/action_pins.py --check
+          python3 plugins/dev-squad/scripts/action_pins.py --verify-pinned .github/workflows/*.yml
+      - run: uvx --from actionlint-py actionlint -shellcheck= .github/workflows/*.yml plugins/dev-squad/github/workflows/pr-title.yml
+      - name: promtool (regras de SLO geradas)
+        run: |
+          python3 tests/promtool/export_rules.py > tests/promtool/rules.json
+          docker run --rm -v "$PWD/tests/promtool:/t" -w /t --entrypoint promtool prom/prometheus:v3.16.0 check rules rules.json
+          docker run --rm -v "$PWD/tests/promtool:/t" -w /t --entrypoint promtool prom/prometheus:v3.16.0 test rules alerts_test.yaml
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+          checksum-policy: required
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+      - name: Charts e Terraform gerados (helm lint/template, kubeconform, terraform validate, tflint)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
+          ex="$(python3 tests/platform/render_example.py "$RUNNER_TEMP/example")"
+          img=(--set image.repository=ghcr.io/acme/example --set image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000)
+          mkdir -p "$RUNNER_TEMP/rendered"
+          for chart in "$ex"/deploy/helm/*/; do
+            name="$(basename "$chart")"
+            for env in staging production; do
+              helm lint --strict "$chart" -f "$chart/values.yaml" -f "$chart/values-$env.yaml" "${img[@]}"
+              helm template "$name" "$chart" -n "$env" -f "$chart/values.yaml" -f "$chart/values-$env.yaml" "${img[@]}" \
+                > "$RUNNER_TEMP/rendered/$name-$env.yaml"
+            done
+            # variantes: sem canary (Deployment) e com migração habilitada
+            helm template "$name" "$chart" -f "$chart/values.yaml" "${img[@]}" --set rollout.enabled=false \
+              --set 'migrations.enabled=true' --set 'migrations.command={/app,migrate,up}' > "$RUNNER_TEMP/rendered/$name-variant.yaml"
+            grep -q '^kind: Deployment$' "$RUNNER_TEMP/rendered/$name-variant.yaml"
+            grep -q '"helm.sh/hook": pre-install,pre-upgrade' "$RUNNER_TEMP/rendered/$name-variant.yaml"
+          done
+          grep -q '^kind: Rollout$' "$RUNNER_TEMP/rendered/go-services-api-staging.yaml"
+          grep -q '^kind: AnalysisTemplate$' "$RUNNER_TEMP/rendered/go-services-api-staging.yaml"
+          "$(go env GOPATH)/bin/kubeconform" -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            "$RUNNER_TEMP"/rendered/*.yaml
+          cd "$ex/infra/terraform/platform"
+          terraform fmt -check -recursive -diff
+          terraform init -backend=false
+          terraform validate
+          tflint --init && tflint -f compact
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude plugin validate ./plugins/dev-squad && claude plugin validate .
+
+  nextjs-stack:
+    name: stack nextjs (ferramentas reais)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: create-next-app -> bootstrap -> lint -> Vitest -> build -> Playwright + axe -> Lighthouse
+        run: tests/nextjs/stack_e2e.sh "$RUNNER_TEMP/nextjs"
+
+  evals:
+    name: kit / evals
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sandbox para casos com Bash
+        run: sudo apt-get update -q && sudo apt-get install -yq bubblewrap socat
+      - run: npm install -g @anthropic-ai/claude-code
+      - name: Evals do dev-squad
+        working-directory: plugins/dev-squad
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          claude plugin eval . --trust-plugin --scaffold \
+            --allow-tools Bash Write Edit \
+            --runs "${{ inputs.runs || '3' }}" \
+            --model claude-sonnet-5-5 --judge-model claude-haiku-5-5 \
+            --threshold 0.8 --max-cost-usd 25 --no-publish \
+            --json "$RUNNER_TEMP/eval-results.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: eval-results
+          path: ${{ runner.temp }}/eval-results.json

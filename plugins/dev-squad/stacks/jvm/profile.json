@@ -1,0 +1,156 @@
+{
+  "id": "jvm",
+  "name": "Java/Kotlin (JVM)",
+  "summary": "Sistemas corporativos complexos, domínio rico, integrações enterprise, times grandes.",
+  "languages": [
+    "java",
+    "kotlin"
+  ],
+  "extensions": [
+    ".java",
+    ".kt",
+    ".kts"
+  ],
+  "fit": {
+    "strengths": [
+      "ecossistema enterprise (Spring, Kafka, JPA, Keycloak)",
+      "tipagem forte e refatoração segura em bases grandes",
+      "observabilidade e tooling maduros",
+      "virtual threads para I/O concorrente",
+      "mercado de contratação amplo"
+    ],
+    "weaknesses": [
+      "footprint de memória e cold start maiores (mitigável com GraalVM native/CRaC)",
+      "verbosidade (menor em Kotlin)",
+      "build mais lento"
+    ],
+    "best_for": [
+      "core bancário/ERP/seguros",
+      "microsserviços com domínio complexo (DDD)",
+      "integração com legado e mensageria",
+      "compliance pesado"
+    ]
+  },
+  "frameworks": [
+    {
+      "name": "Spring Boot",
+      "use": "padrão de mercado; Spring Security, Data, Cloud"
+    },
+    {
+      "name": "Quarkus",
+      "use": "startup rápido/native image, Kubernetes-first"
+    },
+    {
+      "name": "Micronaut",
+      "use": "DI em compile time, baixo footprint"
+    },
+    {
+      "name": "Ktor",
+      "use": "APIs Kotlin leves com coroutines"
+    }
+  ],
+  "init": [
+    {
+      "when": "Spring Boot",
+      "command": "curl -fsS https://start.spring.io/starter.zip -d type=maven-project -d language=java -d javaVersion=21 -d dependencies=web,actuator,validation,security -d groupId=<group> -d artifactId=<artifact> -o starter.zip && unzip -n starter.zip && rm starter.zip"
+    },
+    {
+      "when": "Quarkus",
+      "command": "quarkus create app <group>:<artifact> --no-code"
+    }
+  ],
+  "variants": [
+    {
+      "id": "gradle",
+      "if_files": [
+        "gradlew",
+        "build.gradle",
+        "build.gradle.kts",
+        "settings.gradle.kts"
+      ],
+      "dependabot": "gradle",
+      "commands": {
+        "build": "./gradlew build",
+        "test": "./gradlew test",
+        "lint": "./gradlew check -x test",
+        "format": "./gradlew spotlessApply",
+        "audit": "./gradlew dependencyCheckAnalyze",
+        "package": "./gradlew build -x test --no-daemon",
+        "artifact": "build/libs/*.jar",
+        "coverage": "./gradlew test jacocoTestReport jacocoTestCoverageVerification"
+      }
+    },
+    {
+      "id": "maven",
+      "default": true,
+      "dependabot": "maven",
+      "commands": {
+        "build": "./mvnw -B -q verify",
+        "test": "./mvnw -B -q test",
+        "lint": "./mvnw -B -q verify -DskipTests",
+        "format": "./mvnw -B -q spotless:apply",
+        "audit": "./mvnw -B -q org.owasp:dependency-check-maven:check",
+        "package": "./mvnw -B -q package -DskipTests",
+        "artifact": "target/*.jar",
+        "coverage": "./mvnw -B -q verify"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "bin": "java",
+      "required": true,
+      "install": "JDK LTS (Temurin) via SDKMAN: sdk install java <versão>-tem"
+    },
+    {
+      "bin": "jdtls",
+      "required": false,
+      "install": "brew install jdtls | https://download.eclipse.org/jdtls/"
+    },
+    {
+      "bin": "google-java-format",
+      "required": false,
+      "install": "brew install google-java-format"
+    },
+    {
+      "bin": "ktlint",
+      "required": false,
+      "install": "brew install ktlint"
+    }
+  ],
+  "lsp_plugins": [
+    "jdtls-lsp",
+    "kotlin-lsp"
+  ],
+  "permissions": {
+    "allow": [
+      "Bash(./mvnw -B -q *)",
+      "Bash(./mvnw test *)",
+      "Bash(./mvnw verify *)",
+      "Bash(./mvnw compile *)",
+      "Bash(./mvnw dependency:tree *)",
+      "Bash(./gradlew test *)",
+      "Bash(./gradlew check *)",
+      "Bash(./gradlew build *)",
+      "Bash(./gradlew compileJava *)",
+      "Bash(./gradlew dependencies *)",
+      "Bash(./gradlew spotlessApply *)"
+    ]
+  },
+  "files": [
+    {
+      "src": "files/ci.yml",
+      "dst": ".github/workflows/ci-{{SLUG}}.yml",
+      "template": true
+    },
+    {
+      "src": "files/Dockerfile",
+      "dst": "Dockerfile",
+      "template": true
+    },
+    {
+      "src": "files/.dockerignore",
+      "dst": ".dockerignore"
+    }
+  ]
+}

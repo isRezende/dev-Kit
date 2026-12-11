@@ -1,0 +1,24 @@
+# managed-by: dev-squad (setup-github). Remova esta linha para assumir o arquivo.
+# Métricas DORA semanais (últimos 28 dias vs. 28 anteriores) a partir dos deploys do environment de produção
+# e das issues de incidente. O relatório vai para o resumo do job e para a issue "Métricas DORA".
+name: dora
+on:
+  schedule:
+    - cron: "41 10 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  deployments: read
+  issues: write
+jobs:
+  report:
+    name: dora
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Relatório
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/squad/dora.py --days 28 --issue

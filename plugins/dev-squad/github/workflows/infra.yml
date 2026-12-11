@@ -1,0 +1,114 @@
+# managed-by: dev-squad (setup-github). Remova esta linha para assumir o arquivo.
+# Terraform da plataforma (infra/terraform/platform):
+#   PR/push   -> fmt, validate e tflint, sem credencial (check obrigatório "infra / validate")
+#   manual    -> plan no environment platform-<amb>-plan; apply do MESMO plano no environment
+#                platform-<amb>-apply, que exige aprovação humana (o revisor lê o plano no resumo do job)
+name: infra
+on:
+  pull_request:
+  push:
+    branches: [{{DEFAULT_BRANCH}}]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Ambiente
+        type: choice
+        options: [staging, production]
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: infra-${{ inputs.environment || github.ref }}
+  cancel-in-progress: false
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+defaults:
+  run:
+    working-directory: infra/terraform/platform
+jobs:
+  validate:
+    name: infra / validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "{{TERRAFORM_VERSION}}"
+          terraform_wrapper: false
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: "{{TFLINT_VERSION}}"
+      - run: terraform fmt -check -recursive -diff
+      - run: terraform init -backend=false
+      - run: terraform validate
+      - run: tflint --init && tflint -f compact
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  plan:
+    name: infra / plan (${{ inputs.environment }})
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: platform-${{ inputs.environment }}-plan
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "{{TERRAFORM_VERSION}}"
+          terraform_wrapper: false
+      - name: Kubeconfig de administrador da plataforma
+        env:
+          PLATFORM_KUBE_CONFIG: ${{ secrets.PLATFORM_KUBE_CONFIG }}
+        run: |
+          [ -n "$PLATFORM_KUBE_CONFIG" ] || { echo "::error::secret PLATFORM_KUBE_CONFIG ausente em platform-${{ inputs.environment }}-plan"; exit 1; }
+          umask 077 && printf '%s' "$PLATFORM_KUBE_CONFIG" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          echo "KUBE_CONFIG_PATH=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+      - name: Plan
+        env:
+          TF_ENV: ${{ inputs.environment }}
+        run: |
+          terraform init -backend-config="backend-${TF_ENV}.hcl" -backend-config="config_path=${KUBE_CONFIG_PATH}"
+          terraform plan -var-file="${TF_ENV}.tfvars" -var="kubeconfig_path=${KUBE_CONFIG_PATH}" -out=platform.tfplan
+          { echo '### Plano Terraform (platform / '"$TF_ENV"')'; echo '```'; terraform show -no-color platform.tfplan | tail -c 60000; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: platform-${{ inputs.environment }}-tfplan
+          path: infra/terraform/platform/platform.tfplan
+          retention-days: 1
+
+  apply:
+    name: infra / apply (${{ inputs.environment }})
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: platform-${{ inputs.environment }}-apply
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "{{TERRAFORM_VERSION}}"
+          terraform_wrapper: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: platform-${{ inputs.environment }}-tfplan
+          path: infra/terraform/platform
+      - name: Kubeconfig de administrador da plataforma
+        env:
+          PLATFORM_KUBE_CONFIG: ${{ secrets.PLATFORM_KUBE_CONFIG }}
+        run: |
+          [ -n "$PLATFORM_KUBE_CONFIG" ] || { echo "::error::secret PLATFORM_KUBE_CONFIG ausente em platform-${{ inputs.environment }}-apply"; exit 1; }
+          umask 077 && printf '%s' "$PLATFORM_KUBE_CONFIG" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          echo "KUBE_CONFIG_PATH=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+      - name: Apply do plano aprovado
+        env:
+          TF_ENV: ${{ inputs.environment }}
+        run: |
+          terraform init -backend-config="backend-${TF_ENV}.hcl" -backend-config="config_path=${KUBE_CONFIG_PATH}"
+          terraform apply platform.tfplan

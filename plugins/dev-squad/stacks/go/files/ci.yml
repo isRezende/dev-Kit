@@ -1,0 +1,33 @@
+# Gerado por dev-squad (bootstrap-stack). Actions fixadas por SHA (atualizadas pelo Dependabot).
+name: ci-{{SLUG}}
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-{{SLUG}}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: ci / {{SLUG}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: "{{DIR}}"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: "{{DIR}}/go.mod"
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      - name: Testes + gate de cobertura ({{COVERAGE_MIN}}%)
+        run: |
+          {{COVERAGE}}
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

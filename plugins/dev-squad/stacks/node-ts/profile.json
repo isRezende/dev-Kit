@@ -1,0 +1,158 @@
+{
+  "id": "node-ts",
+  "name": "TypeScript/Node.js",
+  "summary": "APIs ágeis, BFFs, real-time e edge; mesmo idioma do frontend; time-to-market alto.",
+  "languages": [
+    "typescript",
+    "javascript"
+  ],
+  "extensions": [
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs"
+  ],
+  "fit": {
+    "strengths": [
+      "produtividade e time-to-market",
+      "full-stack com o mesmo idioma/tipos (contratos compartilhados)",
+      "I/O assíncrono eficiente, websockets",
+      "runtimes edge (Workers, Deno, Bun)"
+    ],
+    "weaknesses": [
+      "CPU-bound bloqueia o event loop",
+      "supply chain npm grande (exige disciplina)",
+      "tipos são apagados em runtime (validar na borda)"
+    ],
+    "best_for": [
+      "BFF/API gateway de produto",
+      "apps real-time",
+      "funções serverless/edge",
+      "times full-stack pequenos"
+    ]
+  },
+  "frameworks": [
+    {
+      "name": "Fastify",
+      "use": "APIs HTTP de alto desempenho com schemas"
+    },
+    {
+      "name": "NestJS",
+      "use": "estrutura opinativa/DI para times maiores"
+    },
+    {
+      "name": "Hono",
+      "use": "edge/multi-runtime"
+    },
+    {
+      "name": "Zod + Drizzle/Prisma",
+      "use": "validação na borda e acesso a dados tipado"
+    }
+  ],
+  "init": [
+    {
+      "when": "API",
+      "command": "npm init -y && npm i -D typescript @types/node @biomejs/biome vitest @vitest/coverage-v8 && npx tsc --init --strict"
+    }
+  ],
+  "variants": [
+    {
+      "id": "pnpm",
+      "if_files": [
+        "pnpm-lock.yaml"
+      ],
+      "dependabot": "npm",
+      "commands": {
+        "build": "pnpm run build",
+        "test": "pnpm test",
+        "lint": "pnpm exec biome check . && pnpm exec tsc --noEmit",
+        "format": "pnpm exec biome check --write .",
+        "audit": "pnpm audit --prod --audit-level high",
+        "install": "pnpm install --frozen-lockfile --ignore-scripts",
+        "prune": "pnpm prune --prod",
+        "coverage": "pnpm exec vitest run --coverage --coverage.thresholds.lines={{COVERAGE_MIN}}"
+      }
+    },
+    {
+      "id": "npm",
+      "default": true,
+      "dependabot": "npm",
+      "commands": {
+        "build": "npm run build",
+        "test": "npm test",
+        "lint": "npx biome check . && npx tsc --noEmit",
+        "format": "npx biome check --write .",
+        "audit": "npm audit --omit=dev --audit-level=high",
+        "install": "npm ci --ignore-scripts",
+        "prune": "npm prune --omit=dev",
+        "coverage": "npx vitest run --coverage --coverage.thresholds.lines={{COVERAGE_MIN}}"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "bin": "node",
+      "required": true,
+      "install": "LTS ativa via fnm/nvm/volta"
+    },
+    {
+      "bin": "typescript-language-server",
+      "required": false,
+      "install": "npm i -g typescript typescript-language-server"
+    }
+  ],
+  "lsp_plugins": [
+    "typescript-lsp"
+  ],
+  "permissions": {
+    "allow": [
+      "Bash(npm test *)",
+      "Bash(npm run build *)",
+      "Bash(npm run lint *)",
+      "Bash(npm run test *)",
+      "Bash(npm ci)",
+      "Bash(npm audit *)",
+      "Bash(npm ls *)",
+      "Bash(pnpm test *)",
+      "Bash(pnpm run *)",
+      "Bash(pnpm install --frozen-lockfile)",
+      "Bash(pnpm audit *)",
+      "Bash(npx biome *)",
+      "Bash(npx tsc *)",
+      "Bash(npx vitest *)",
+      "Bash(pnpm exec *)"
+    ],
+    "ask": [
+      "Bash(npm install *)",
+      "Bash(npm i *)",
+      "Bash(pnpm add *)",
+      "Bash(npx *)"
+    ]
+  },
+  "files": [
+    {
+      "src": "files/biome.json",
+      "dst": "biome.json"
+    },
+    {
+      "src": "files/.npmrc",
+      "dst": ".npmrc"
+    },
+    {
+      "src": "files/ci.yml",
+      "dst": ".github/workflows/ci-{{SLUG}}.yml",
+      "template": true
+    },
+    {
+      "src": "files/Dockerfile",
+      "dst": "Dockerfile",
+      "template": true
+    },
+    {
+      "src": "files/.dockerignore",
+      "dst": ".dockerignore"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+# managed-by: dev-squad (setup-github). Remova esta linha para assumir o arquivo.
+# PRs do Dependabot: rótulos por tipo de atualização e, se você ligar, auto-merge depois dos checks.
+# A análise de risco (changelog, uso da API que mudou) é feita pelo squad-review, que roda em todo PR.
+# A aprovação humana exigida pelo ruleset continua valendo: o auto-merge só conclui depois dela.
+#   vars.DEPS_AUTOMERGE = off (padrão) | patch | minor
+name: deps
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  triage:
+    name: deps / triage
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v3
+      - name: Rótulos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          DEP_TYPE: ${{ steps.meta.outputs.dependency-type }}
+        run: |
+          level="${UPDATE_TYPE##*semver-}"
+          [ -n "$level" ] || level="outro"
+          scope="dev"
+          [ "$DEP_TYPE" = "direct:production" ] && scope="prod"
+          [ "$DEP_TYPE" = "indirect" ] && scope="indireta"
+          gh pr edit "$PR_URL" --add-label "deps:${level}" --add-label "deps:${scope}"
+      - name: Auto-merge (opt-in em vars.DEPS_AUTOMERGE)
+        if: >-
+          (vars.DEPS_AUTOMERGE == 'patch' && steps.meta.outputs.update-type == 'version-update:semver-patch')
+          || (vars.DEPS_AUTOMERGE == 'minor' && (steps.meta.outputs.update-type == 'version-update:semver-patch'
+              || steps.meta.outputs.update-type == 'version-update:semver-minor'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"

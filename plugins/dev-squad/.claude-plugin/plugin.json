@@ -1,0 +1,15 @@
+{
+  "name": "dev-squad",
+  "displayName": "Dev Squad",
+  "version": "3.6.0",
+  "description": "Time virtual de engenharia agnóstico de linguagem: intake de requisitos, matriz de decisão de stack com ADR, bootstrap por stack (JVM, Go, Rust, TypeScript/Node, Python), revisão multi-papel e guardrails de segurança.",
+  "author": {
+    "name": "dev-workspace maintainers"
+  },
+  "license": "MIT",
+  "keywords": ["architecture", "adr", "security", "polyglot", "team", "bootstrap"],
+  "dependencies": [
+    "superpowers@claude-plugins-official",
+    "security-guidance@claude-plugins-official"
+  ]
+}

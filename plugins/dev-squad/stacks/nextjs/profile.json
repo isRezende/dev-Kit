@@ -1,0 +1,228 @@
+{
+  "id": "nextjs",
+  "name": "React + Next.js",
+  "summary": "Front-end web com React e Next.js (App Router): SSR/SSG, Server Components, rotas de API leves; E2E, acessibilidade e Web Vitals como gates.",
+  "languages": [
+    "typescript",
+    "javascript"
+  ],
+  "extensions": [
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".css"
+  ],
+  "fit": {
+    "strengths": [
+      "SEO e primeira renderização rápida (SSR/SSG/streaming)",
+      "React Server Components: menos JavaScript no cliente",
+      "mesmo idioma e tipos do BFF/API em TypeScript",
+      "ecossistema e mercado de profissionais amplos"
+    ],
+    "weaknesses": [
+      "modelo de cache e renderização com curva de aprendizado",
+      "lógica de negócio pesada não pertence ao front: mantenha em serviço próprio",
+      "atualizações de major frequentes (planeje upgrades)"
+    ],
+    "best_for": [
+      "portais e áreas logadas",
+      "back-offices",
+      "e-commerce e páginas públicas com SEO",
+      "BFF fino junto da UI"
+    ]
+  },
+  "frameworks": [
+    {
+      "name": "Next.js (App Router)",
+      "use": "framework React com SSR/RSC e rotas"
+    },
+    {
+      "name": "Tailwind CSS + tokens de docs/ux/tokens.json",
+      "use": "estilos consistentes com o design system"
+    },
+    {
+      "name": "Playwright + axe-core",
+      "use": "E2E e acessibilidade automatizada"
+    },
+    {
+      "name": "Lighthouse CI",
+      "use": "orçamento de performance e boas práticas"
+    }
+  ],
+  "init": [
+    {
+      "when": "web (Next.js 16, App Router, src/)",
+      "command": "npx create-next-app@16.5.1 . --ts --app --eslint --tailwind --src-dir --import-alias \"@/*\" --use-npm --disable-git --yes --no-agent-feedback && npm i -E @opentelemetry/api @opentelemetry/sdk-node @opentelemetry/sdk-trace @opentelemetry/sdk-metrics @opentelemetry/exporter-trace-otlp-http @opentelemetry/exporter-metrics-otlp-http && npm i -D -E @types/node@24 vitest @vitest/coverage-v8 @vitejs/plugin-react jsdom @testing-library/react @testing-library/dom @playwright/test @axe-core/playwright @lhci/cli",
+      "why": "@types/node@24: o create-next-app fixa ^20, mas o Vitest 5 exige @types/node 22+ como peer (falha de instalação ERESOLVE)."
+    }
+  ],
+  "variants": [
+    {
+      "id": "pnpm",
+      "if_files": [
+        "pnpm-lock.yaml"
+      ],
+      "dependabot": "npm",
+      "commands": {
+        "build": "pnpm run build",
+        "test": "pnpm exec vitest run",
+        "lint": "pnpm exec eslint . && pnpm exec tsc --noEmit",
+        "format": "pnpm exec eslint --fix .",
+        "audit": "pnpm audit --prod --audit-level high",
+        "install": "pnpm install --frozen-lockfile",
+        "prune": "true",
+        "coverage": "pnpm exec vitest run --coverage --coverage.thresholds.lines={{COVERAGE_MIN}}",
+        "e2e": "pnpm exec playwright test",
+        "lighthouse": "pnpm exec lhci autorun"
+      }
+    },
+    {
+      "id": "npm",
+      "default": true,
+      "dependabot": "npm",
+      "commands": {
+        "build": "npm run build",
+        "test": "npx vitest run",
+        "lint": "npx eslint . && npx tsc --noEmit",
+        "format": "npx eslint --fix .",
+        "audit": "npm audit --omit=dev --audit-level=high",
+        "install": "npm ci",
+        "prune": "true",
+        "coverage": "npx vitest run --coverage --coverage.thresholds.lines={{COVERAGE_MIN}}",
+        "e2e": "npx playwright test",
+        "lighthouse": "npx lhci autorun"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "bin": "node",
+      "required": true,
+      "install": "LTS ativa (>= 20.9, exigido pelo Next.js 16) via fnm/nvm/volta"
+    },
+    {
+      "bin": "typescript-language-server",
+      "required": false,
+      "install": "npm i -g typescript typescript-language-server"
+    }
+  ],
+  "lsp_plugins": [
+    "typescript-lsp"
+  ],
+  "permissions": {
+    "allow": [
+      "Bash(npm run build *)",
+      "Bash(npm run build)",
+      "Bash(npm run dev *)",
+      "Bash(npm ci)",
+      "Bash(npm audit *)",
+      "Bash(npm ls *)",
+      "Bash(npx vitest *)",
+      "Bash(npx eslint *)",
+      "Bash(npx tsc *)",
+      "Bash(npx playwright test *)",
+      "Bash(npx playwright test)",
+      "Bash(npx lhci *)",
+      "Bash(pnpm exec *)",
+      "Bash(pnpm run *)",
+      "Bash(pnpm install --frozen-lockfile)"
+    ],
+    "ask": [
+      "Bash(npm install *)",
+      "Bash(npm i *)",
+      "Bash(pnpm add *)",
+      "Bash(npx playwright install *)",
+      "Bash(npx *)"
+    ]
+  },
+  "files": [
+    {
+      "src": "files/ci.yml",
+      "dst": ".github/workflows/ci-{{SLUG}}.yml",
+      "template": true
+    },
+    {
+      "src": "files/Dockerfile",
+      "dst": "Dockerfile",
+      "template": true
+    },
+    {
+      "src": "files/.dockerignore",
+      "dst": ".dockerignore"
+    },
+    {
+      "src": "files/.npmrc",
+      "dst": ".npmrc"
+    },
+    {
+      "src": "files/vitest.config.mts",
+      "dst": "vitest.config.mts"
+    },
+    {
+      "src": "files/playwright.config.ts",
+      "dst": "playwright.config.ts"
+    },
+    {
+      "src": "files/lighthouserc.json",
+      "dst": "lighthouserc.json"
+    },
+    {
+      "src": "files/e2e/a11y.spec.ts",
+      "dst": "e2e/a11y.spec.ts"
+    },
+    {
+      "src": "files/e2e/smoke.spec.ts",
+      "dst": "e2e/smoke.spec.ts"
+    },
+    {
+      "src": "files/src/instrumentation.ts",
+      "dst": "src/instrumentation.ts"
+    },
+    {
+      "src": "files/src/instrumentation.node.ts",
+      "dst": "src/instrumentation.node.ts"
+    },
+    {
+      "src": "files/src/lib/telemetry/request-metrics.ts",
+      "dst": "src/lib/telemetry/request-metrics.ts"
+    },
+    {
+      "src": "files/src/lib/telemetry/request-metrics.test.ts",
+      "dst": "src/lib/telemetry/request-metrics.test.ts"
+    },
+    {
+      "src": "files/src/lib/health.ts",
+      "dst": "src/lib/health.ts"
+    },
+    {
+      "src": "files/src/app/livez/route.ts",
+      "dst": "src/app/livez/route.ts"
+    },
+    {
+      "src": "files/src/app/readyz/route.ts",
+      "dst": "src/app/readyz/route.ts"
+    },
+    {
+      "src": "files/src/app/readyz/route.test.ts",
+      "dst": "src/app/readyz/route.test.ts"
+    }
+  ],
+  "patches": [
+    {
+      "file": "next.config.ts",
+      "after": "const nextConfig: NextConfig = {",
+      "insert_from": "files/next-config.patch.ts",
+      "unless": "output:",
+      "note": "next.config.ts sem o objeto padrão do create-next-app: acrescente output 'standalone', poweredByHeader false e os headers de files/next-config.patch.ts à mão."
+    },
+    {
+      "file": "src/app/layout.tsx",
+      "replace": "lang=\"en\"",
+      "with": "lang=\"pt-BR\"",
+      "unless": "lang=\"pt",
+      "note": "layout.tsx sem lang=\"en\": confira se <html> declara lang=\"pt-BR\"."
+    }
+  ]
+}

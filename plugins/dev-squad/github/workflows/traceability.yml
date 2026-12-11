@@ -1,0 +1,27 @@
+# managed-by: dev-squad (setup-github). Remova esta linha para assumir o arquivo.
+# Rastreabilidade requisito -> tarefa -> teste/SLO/carga (docs/product/requirements.json).
+# Falha com ID inexistente citado em tarefa/teste, requisito "must" sem tarefa e, com enforce_tests,
+# requisito "must" sem evidência. O resumo do job mostra a matriz.
+name: traceability
+on:
+  pull_request:
+  push:
+    branches: [{{DEFAULT_BRANCH}}]
+permissions:
+  contents: read
+jobs:
+  trace:
+    name: traceability
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Matriz de rastreabilidade
+        run: |
+          set +e
+          python3 .github/squad/traceability.py --write
+          rc=$?
+          set -e
+          cat docs/plan/traceability.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"

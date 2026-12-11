@@ -1,0 +1,124 @@
+{
+  "id": "rust",
+  "name": "Rust",
+  "summary": "Máximo desempenho e previsibilidade de latência com segurança de memória; menor custo por request.",
+  "languages": [
+    "rust"
+  ],
+  "extensions": [
+    ".rs"
+  ],
+  "fit": {
+    "strengths": [
+      "sem GC: latência p99 previsível",
+      "segurança de memória e de concorrência em compile time",
+      "menor footprint de memória/CPU",
+      "WASM e edge"
+    ],
+    "weaknesses": [
+      "curva de aprendizado e velocidade inicial de entrega",
+      "tempos de compilação",
+      "pool de contratação menor"
+    ],
+    "best_for": [
+      "caminhos críticos de latência (matching, pricing, proxies)",
+      "processamento de streams/dados intensivo",
+      "componentes de segurança/parsers",
+      "edge/WASM"
+    ]
+  },
+  "frameworks": [
+    {
+      "name": "axum + tokio",
+      "use": "APIs HTTP assíncronas; ecossistema tower"
+    },
+    {
+      "name": "tonic",
+      "use": "gRPC"
+    },
+    {
+      "name": "sqlx",
+      "use": "SQL checado em compile time"
+    },
+    {
+      "name": "tracing + opentelemetry",
+      "use": "observabilidade"
+    }
+  ],
+  "init": [
+    {
+      "when": "serviço/binário",
+      "command": "cargo init --vcs none"
+    },
+    {
+      "when": "biblioteca",
+      "command": "cargo init --lib --vcs none"
+    }
+  ],
+  "variants": [
+    {
+      "id": "default",
+      "default": true,
+      "dependabot": "cargo",
+      "commands": {
+        "build": "cargo build --locked",
+        "test": "cargo test --locked",
+        "lint": "cargo clippy --all-targets --locked -- -D warnings",
+        "format": "cargo fmt --all",
+        "audit": "cargo audit",
+        "coverage": "cargo llvm-cov --locked --fail-under-lines {{COVERAGE_MIN}}"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "bin": "cargo",
+      "required": true,
+      "install": "rustup (https://rustup.rs) — verifique o instalador"
+    },
+    {
+      "bin": "rust-analyzer",
+      "required": false,
+      "install": "rustup component add rust-analyzer"
+    },
+    {
+      "bin": "cargo-audit",
+      "required": false,
+      "install": "cargo install cargo-audit --locked"
+    }
+  ],
+  "lsp_plugins": [
+    "rust-analyzer-lsp"
+  ],
+  "permissions": {
+    "allow": [
+      "Bash(cargo build *)",
+      "Bash(cargo test *)",
+      "Bash(cargo check *)",
+      "Bash(cargo clippy *)",
+      "Bash(cargo fmt *)",
+      "Bash(cargo audit *)",
+      "Bash(cargo tree *)"
+    ]
+  },
+  "files": [
+    {
+      "src": "files/rustfmt.toml",
+      "dst": "rustfmt.toml"
+    },
+    {
+      "src": "files/ci.yml",
+      "dst": ".github/workflows/ci-{{SLUG}}.yml",
+      "template": true
+    },
+    {
+      "src": "files/Dockerfile",
+      "dst": "Dockerfile",
+      "template": false
+    },
+    {
+      "src": "files/.dockerignore",
+      "dst": ".dockerignore"
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "id": "python",
+  "name": "Python",
+  "summary": "Pipelines de dados, ML/IA, automação e APIs onde o ecossistema científico importa.",
+  "languages": [
+    "python"
+  ],
+  "extensions": [
+    ".py",
+    ".pyi"
+  ],
+  "fit": {
+    "strengths": [
+      "ecossistema de dados/IA sem rival (pandas/polars, PyTorch, LLM SDKs)",
+      "velocidade de prototipação",
+      "FastAPI + Pydantic: contratos tipados",
+      "automação e glue code"
+    ],
+    "weaknesses": [
+      "CPU-bound limitado pelo GIL (usar processos/extensões nativas)",
+      "maior latência/custo por request que Go/Rust/JVM",
+      "tipagem opcional exige disciplina (mypy/pyright)"
+    ],
+    "best_for": [
+      "pipelines ETL/ELT e jobs batch",
+      "serviços de inferência/RAG/agentes",
+      "APIs internas de volume moderado",
+      "data science em produção"
+    ]
+  },
+  "frameworks": [
+    {
+      "name": "FastAPI + Pydantic v2",
+      "use": "APIs tipadas, OpenAPI automático"
+    },
+    {
+      "name": "SQLAlchemy 2 + Alembic",
+      "use": "acesso a dados e migrações"
+    },
+    {
+      "name": "Polars / DuckDB",
+      "use": "processamento de dados colunar"
+    },
+    {
+      "name": "Dagster / Prefect",
+      "use": "orquestração de pipelines"
+    }
+  ],
+  "init": [
+    {
+      "when": "serviço",
+      "command": "uv init --package --app . && uv add --dev pytest pytest-cov mypy ruff pip-audit"
+    }
+  ],
+  "variants": [
+    {
+      "id": "uv",
+      "default": true,
+      "dependabot": "uv",
+      "commands": {
+        "build": "uv build",
+        "test": "uv run pytest -q",
+        "lint": "uv run ruff check . && uv run ruff format --check . && uv run mypy .",
+        "format": "uv run ruff check --fix . && uv run ruff format .",
+        "audit": "uv run pip-audit",
+        "coverage": "uv run pytest -q --cov --cov-report=term-missing --cov-fail-under={{COVERAGE_MIN}}"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "bin": "uv",
+      "required": true,
+      "install": "brew install uv | https://docs.astral.sh/uv/"
+    },
+    {
+      "bin": "ruff",
+      "required": false,
+      "install": "uv tool install ruff"
+    },
+    {
+      "bin": "pyright",
+      "required": false,
+      "install": "uv tool install pyright"
+    }
+  ],
+  "lsp_plugins": [
+    "pyright-lsp"
+  ],
+  "permissions": {
+    "allow": [
+      "Bash(uv sync *)",
+      "Bash(uv lock *)",
+      "Bash(uv build *)",
+      "Bash(uv run pytest *)",
+      "Bash(uv run mypy *)",
+      "Bash(uv run ruff *)",
+      "Bash(uv run pip-audit *)",
+      "Bash(ruff check *)",
+      "Bash(ruff format *)",
+      "Bash(pyright *)",
+      "Bash(pytest *)"
+    ],
+    "ask": [
+      "Bash(uv add *)",
+      "Bash(pip install *)"
+    ]
+  },
+  "files": [
+    {
+      "src": "files/ruff.toml",
+      "dst": "ruff.toml"
+    },
+    {
+      "src": "files/ci.yml",
+      "dst": ".github/workflows/ci-{{SLUG}}.yml",
+      "template": true
+    },
+    {
+      "src": "files/Dockerfile",
+      "dst": "Dockerfile",
+      "template": false
+    },
+    {
+      "src": "files/.dockerignore",
+      "dst": ".dockerignore"
+    }
+  ]
+}

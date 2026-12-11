@@ -1,0 +1,33 @@
+# Gerado por dev-squad (bootstrap-stack). Actions fixadas por SHA (atualizadas pelo Dependabot).
+name: ci-{{SLUG}}
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-{{SLUG}}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: ci / {{SLUG}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: "{{DIR}}"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: "{{VARIANT}}"
+      - name: Build, testes e análise estática
+        run: "{{BUILD}}"
+      - name: Gate de cobertura ({{COVERAGE_MIN}}%, JaCoCo; configuração em rules.md)
+        run: |
+          {{COVERAGE}}

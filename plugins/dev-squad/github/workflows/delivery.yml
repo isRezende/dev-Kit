@@ -1,0 +1,218 @@
+# managed-by: dev-squad (setup-github). Remova esta linha para assumir o arquivo.
+# main -> release-please -> build + scan (CVE/licença) + SBOM + push + assinatura -> staging (auto)
+# -> smoke E2E + carga (k6, thresholds dos SLOs) + DAST (ZAP) -> produção (release + aprovação).
+name: delivery
+on:
+  push:
+    branches: [{{DEFAULT_BRANCH}}]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: delivery-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    name: delivery / release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      releases_created: ${{ steps.rp.outputs.releases_created }}
+      paths_released: ${{ steps.rp.outputs.paths_released }}
+    steps:
+      {{APP_TOKEN_STEP}}
+      - id: rp
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ steps.app-token.outputs.token || secrets.SQUAD_PAT || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    name: delivery / build (${{ matrix.slug }})
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: {{MATRIX}}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Nome da imagem
+        id: img
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.slug }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build local para scan
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.path }}
+          load: true
+          tags: squad-scan:local
+          cache-from: type=gha,scope=${{ matrix.slug }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.slug }}
+      - name: Scan de vulnerabilidades e licenças (falha em HIGH/CRITICAL corrigível e licença forbidden/restricted)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:{{TRIVY_VERSION}} \
+            image --scanners vuln,license --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress squad-scan:local
+      - name: SBOM (CycloneDX)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP:/out" aquasec/trivy:{{TRIVY_VERSION}} \
+            image --format cyclonedx --output /out/sbom-${{ matrix.slug }}.cdx.json squad-scan:local
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom-${{ matrix.slug }}
+          path: ${{ runner.temp }}/sbom-${{ matrix.slug }}.cdx.json
+      - name: Push
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.path }}
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ steps.img.outputs.ref }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.slug }}
+      - uses: sigstore/cosign-installer@v4.1.4
+      - name: Assinatura keyless (Sigstore)
+        run: cosign sign --yes "${{ steps.img.outputs.ref }}@${{ steps.push.outputs.digest }}"
+
+  staging:
+    name: delivery / staging (${{ matrix.slug }})
+    needs: build
+    if: vars.DEPLOY_TARGET != ''
+    runs-on: ubuntu-latest
+    environment: staging
+    strategy:
+      fail-fast: false
+      matrix:
+        include: {{MATRIX}}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@v5
+        with:
+          version: "{{HELM_VERSION}}"
+          checksum-policy: required
+      - name: Deploy em staging
+        env:
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
+          K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE }}
+          SMOKE_URL: ${{ vars.SMOKE_URL }}
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          ref="ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.slug }}"
+          digest=$(docker buildx imagetools inspect "${ref}:sha-${GITHUB_SHA}" --format '{{json .Manifest}}' | jq -r .digest)
+          bash deploy/deploy.sh staging "${ref}@${digest}" "${{ matrix.slug }}"
+
+  verify-staging:
+    name: delivery / verify-staging (${{ matrix.slug }})
+    needs: staging
+    if: vars.DEPLOY_TARGET != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: {{MATRIX}}
+    env:
+      BASE_URL: ${{ vars.STAGING_URL }}
+      K6_NO_USAGE_REPORT: "true"
+      K6_AUTH_TOKEN: ${{ secrets.STAGING_TOKEN }}
+      LOAD_SCRIPT: tests/load/${{ matrix.slug }}.js
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Pré-condições
+        run: |
+          [ -n "$BASE_URL" ] || { echo "::error::defina a variável STAGING_URL (URL base do staging)"; exit 1; }
+          [ -f "$LOAD_SCRIPT" ] || { echo "::error::$LOAD_SCRIPT ausente: rode /dev-squad:quality-gates"; exit 1; }
+      - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: "{{K6_VERSION}}"
+      - name: Smoke E2E (cada requisição do roteiro uma vez; todas as checagens precisam passar)
+        run: k6 run --quiet -e K6_PROFILE=smoke "$LOAD_SCRIPT"
+      - name: Carga com thresholds derivados dos SLOs (k6 sai com 99 se algum threshold falhar)
+        run: k6 run --quiet -e K6_PROFILE=load "$LOAD_SCRIPT"
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: matrix.openapi != ''
+      - name: Contrato em execução (Schemathesis contra o OpenAPI; só GET/HEAD salvo CONTRACT_FUZZ_WRITES=true)
+        if: matrix.openapi != ''
+        env:
+          SPEC: ${{ matrix.openapi }}
+          API_BASE: ${{ matrix.api_base }}
+          FUZZ_WRITES: ${{ vars.CONTRACT_FUZZ_WRITES }}
+        run: |
+          args=(run "$SPEC" --url "${BASE_URL%/}${API_BASE}" --checks all --max-examples 25 --workers 4
+                --request-timeout 10 --report junit --report-dir "$RUNNER_TEMP/schemathesis")
+          [ "$FUZZ_WRITES" = "true" ] || args+=(--include-method-regex '^(GET|HEAD)$')
+          [ -z "$K6_AUTH_TOKEN" ] || args+=(-H "Authorization: Bearer $K6_AUTH_TOKEN")
+          uvx --from "schemathesis=={{SCHEMATHESIS_VERSION}}" st "${args[@]}"
+      - name: DAST (ZAP baseline, passivo; falha só nas regras marcadas FAIL em .zap/rules.tsv)
+        uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: ${{ env.BASE_URL }}
+          rules_file_name: .zap/rules.tsv
+          cmd_options: "-I"
+          allow_issue_writing: false
+          fail_action: true
+          artifact_name: zap-${{ matrix.slug }}
+
+  production:
+    name: delivery / production (${{ matrix.slug }})
+    needs: [release, staging, verify-staging]
+    if: vars.DEPLOY_TARGET != '' && needs.release.outputs.releases_created == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: {{MATRIX}}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: azure/setup-helm@v5
+        with:
+          version: "{{HELM_VERSION}}"
+          checksum-policy: required
+      - name: Promover versão liberada
+        env:
+          PATHS_RELEASED: ${{ needs.release.outputs.paths_released }}
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
+          K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE }}
+          SMOKE_URL: ${{ vars.SMOKE_URL }}
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+          COMPONENT_PATH: ${{ matrix.path }}
+        run: |
+          if ! jq -e --arg p "$COMPONENT_PATH" 'index($p) != null' <<<"$PATHS_RELEASED" >/dev/null; then
+            echo "Sem release para ${COMPONENT_PATH}; nada a promover."; exit 0
+          fi
+          version=$(jq -r --arg p "$COMPONENT_PATH" '.[$p]' .release-please-manifest.json)
+          ref="ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.slug }}"
+          docker buildx imagetools create -t "${ref}:v${version}" "${ref}:sha-${GITHUB_SHA}"
+          digest=$(docker buildx imagetools inspect "${ref}:v${version}" --format '{{json .Manifest}}' | jq -r .digest)
+          bash deploy/deploy.sh production "${ref}@${digest}" "${{ matrix.slug }}"

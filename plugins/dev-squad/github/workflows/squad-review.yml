@@ -1,0 +1,59 @@
+# managed-by: dev-squad (setup-github). Remova esta linha para assumir o arquivo.
+# Revisão multi-papel no PR. Falha (check obrigatório) quando há achado bloqueante.
+name: squad-review
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+  id-token: write
+concurrency:
+  group: squad-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  review:
+    name: squad-review
+    if: >-
+      !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && !startsWith(github.head_ref, 'release-please--')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      {{TOOLCHAIN_STEPS}}
+      - name: Carregar schema do resultado
+        id: schema
+        run: echo "json=$(jq -c . .github/squad/review-schema.json)" >> "$GITHUB_OUTPUT"
+      - name: Revisão do time
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          {{CLAUDE_AUTH}}
+          plugin_marketplaces: |
+            {{MARKETPLACES}}
+          plugins: |
+            {{PLUGINS}}
+          settings: .github/squad/ci-review-settings.json
+          prompt: "/dev-squad:squad-review origin/${{ github.base_ref }} --ci"
+          claude_args: >-
+            --max-turns 60
+            --allowedTools "mcp__github_inline_comment__create_inline_comment"
+            --json-schema '${{ steps.schema.outputs.json }}'
+      - name: Publicar veredito
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          printf '%s' "$RESULT" > "$RUNNER_TEMP/review.json"
+          rc=0
+          python3 .github/squad/render_review.py "$RUNNER_TEMP/review.json" > "$RUNNER_TEMP/review.md" || rc=$?
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/review.md" --edit-last 2>/dev/null \
+            || gh pr comment "$PR" --body-file "$RUNNER_TEMP/review.md"
+          exit "$rc"

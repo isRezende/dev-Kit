@@ -1,0 +1,5 @@
+# managed-by: dev-squad (platform_iac.py)
+.DS_Store
+*.swp
+*.bak
+*.tmp

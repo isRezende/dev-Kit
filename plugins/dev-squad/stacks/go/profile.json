@@ -1,0 +1,134 @@
+{
+  "id": "go",
+  "name": "Go",
+  "summary": "Serviços de rede com alta concorrência, baixo consumo de memória, binário estático e operação simples.",
+  "languages": [
+    "go"
+  ],
+  "extensions": [
+    ".go"
+  ],
+  "fit": {
+    "strengths": [
+      "goroutines: concorrência massiva barata",
+      "binário estático pequeno, startup em ms",
+      "baixo custo de infra por request",
+      "toolchain padrão (fmt, vet, test, race, fuzz, govulncheck)",
+      "ecossistema cloud-native (k8s, gRPC, OTel)"
+    ],
+    "weaknesses": [
+      "modelagem de domínio rico menos expressiva",
+      "ecossistema de ORM/enterprise menor",
+      "tratamento de erro verboso"
+    ],
+    "best_for": [
+      "APIs/gateways de alto throughput",
+      "workers e processamento de filas",
+      "CLIs e ferramentas de plataforma",
+      "sidecars/operadores Kubernetes"
+    ]
+  },
+  "frameworks": [
+    {
+      "name": "net/http (stdlib, Go 1.22+ routing)",
+      "use": "padrão; sem framework para APIs simples"
+    },
+    {
+      "name": "chi",
+      "use": "router idiomático compatível com net/http"
+    },
+    {
+      "name": "connect-go / gRPC",
+      "use": "contratos protobuf, serviço a serviço"
+    },
+    {
+      "name": "sqlc + pgx",
+      "use": "SQL tipado gerado; sem ORM"
+    }
+  ],
+  "init": [
+    {
+      "when": "sempre",
+      "command": "go mod init <module-path>"
+    }
+  ],
+  "variants": [
+    {
+      "id": "default",
+      "default": true,
+      "dependabot": "gomod",
+      "commands": {
+        "build": "go build ./...",
+        "test": "go test -race -count=1 ./...",
+        "lint": "golangci-lint run ./...",
+        "format": "gofmt -w . && goimports -w .",
+        "audit": "govulncheck ./...",
+        "coverage": "go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | awk -v min={{COVERAGE_MIN}} '/^total:/ {sub(\"%\",\"\",$3); if ($3+0 < min) {printf \"cobertura %s%% abaixo de %s%%\\n\", $3, min; exit 1}}'"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "bin": "go",
+      "required": true,
+      "install": "https://go.dev/dl/ ou brew install go"
+    },
+    {
+      "bin": "gopls",
+      "required": false,
+      "install": "go install golang.org/x/tools/gopls@latest"
+    },
+    {
+      "bin": "goimports",
+      "required": false,
+      "install": "go install golang.org/x/tools/cmd/goimports@latest"
+    },
+    {
+      "bin": "golangci-lint",
+      "required": false,
+      "install": "brew install golangci-lint"
+    },
+    {
+      "bin": "govulncheck",
+      "required": false,
+      "install": "go install golang.org/x/vuln/cmd/govulncheck@latest"
+    }
+  ],
+  "lsp_plugins": [
+    "gopls-lsp"
+  ],
+  "permissions": {
+    "allow": [
+      "Bash(go build *)",
+      "Bash(go test *)",
+      "Bash(go vet *)",
+      "Bash(go mod tidy)",
+      "Bash(go mod download)",
+      "Bash(go list *)",
+      "Bash(gofmt *)",
+      "Bash(goimports *)",
+      "Bash(golangci-lint run *)",
+      "Bash(govulncheck *)"
+    ]
+  },
+  "files": [
+    {
+      "src": "files/.golangci.yml",
+      "dst": ".golangci.yml"
+    },
+    {
+      "src": "files/ci.yml",
+      "dst": ".github/workflows/ci-{{SLUG}}.yml",
+      "template": true
+    },
+    {
+      "src": "files/Dockerfile",
+      "dst": "Dockerfile",
+      "template": false
+    },
+    {
+      "src": "files/.dockerignore",
+      "dst": ".dockerignore"
+    }
+  ]
+}

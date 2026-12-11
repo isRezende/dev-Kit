@@ -1,0 +1,60 @@
+# Criado por dev-squad (api_contracts.py); este arquivo é do time.
+# Regras de API do squad sobre os conjuntos oficiais do Spectral (OpenAPI e AsyncAPI).
+# O CI falha em "error"; "warn" aparece no relatório.
+extends:
+  - [spectral:oas, recommended]
+  - [spectral:asyncapi, recommended]
+rules:
+  # APIs internas: licença e e-mail/URL de contato não são obrigatórios.
+  asyncapi-info-license: off
+  asyncapi-info-contact-properties: off
+  operation-operationId: error
+  operation-operationId-unique: error
+  oas3-operation-security-defined: error
+  squad-versao-no-path:
+    description: A versão maior da API fica no path do servidor, como em https://api.exemplo.com/v1
+    severity: error
+    formats: [oas3]
+    given: $.servers[*].url
+    then:
+      function: pattern
+      functionOptions:
+        match: "/v[0-9]+$"
+  squad-paths-kebab-case:
+    description: Segmentos de path em kebab-case minúsculo (parâmetros entre chaves liberados).
+    severity: error
+    formats: [oas3]
+    given: $.paths
+    then:
+      field: "@key"
+      function: pattern
+      functionOptions:
+        match: "^(/([a-z0-9]+(-[a-z0-9]+)*|\\{[a-zA-Z0-9_]+\\}))+$"
+  squad-erros-problem-json:
+    description: Respostas 4xx/5xx usam application/problem+json (RFC 9457).
+    severity: error
+    formats: [oas3]
+    given: $.paths[*][*].responses[?(@property >= 400)].content
+    then:
+      field: application/problem+json
+      function: truthy
+  squad-deprecacao-com-sunset:
+    description: Operação deprecated precisa de x-sunset (AAAA-MM-DD) e registro em docs/evolution/deprecations.json
+    severity: error
+    formats: [oas3]
+    given: $.paths[*][?(@.deprecated == true)]
+    then:
+      - field: x-sunset
+        function: truthy
+      - field: x-sunset
+        function: pattern
+        functionOptions:
+          match: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+  squad-post-idempotente:
+    description: POST de criação aceita Idempotency-Key (repetir não duplica efeito).
+    severity: warn
+    formats: [oas3]
+    given: $.paths[*].post
+    then:
+      field: parameters
+      function: truthy

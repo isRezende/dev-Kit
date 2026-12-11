@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "summary", "checks", "findings"],
+  "properties": {
+    "verdict": {"type": "string", "enum": ["approved", "approved_with_notes", "changes_requested"]},
+    "summary": {"type": "string", "maxLength": 1200},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "status"],
+        "properties": {
+          "name": {"type": "string"},
+          "status": {"type": "string", "enum": ["pass", "fail", "skipped"]},
+          "detail": {"type": "string", "maxLength": 300}
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "roles", "file", "title", "fix"],
+        "properties": {
+          "severity": {"type": "string", "enum": ["blocking", "important", "suggestion"]},
+          "roles": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+          "file": {"type": "string"},
+          "line": {"type": ["integer", "null"]},
+          "title": {"type": "string", "maxLength": 300},
+          "fix": {"type": "string", "maxLength": 600}
+        }
+      }
+    }
+  }
+}

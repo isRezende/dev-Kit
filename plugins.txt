@@ -1,0 +1,24 @@
+# Plugins do marketplace oficial (claude-plugins-official) instalados no escopo user.
+# Formato: <tier> <plugin>. LSPs por linguagem NÃO ficam aqui: o bootstrap-stack instala por projeto.
+# `install.sh` instala core+security; integrations só com --with-integrations.
+
+core          superpowers            # brainstorm -> plano -> TDD -> subagentes -> review -> debugging (dependência do dev-squad)
+core          feature-dev            # exploração de código existente e blueprint de feature
+core          code-review            # review de PR multi-agente com score de confiança
+core          pr-review-toolkit      # revisores especializados (testes, erros, tipos, comentários)
+core          commit-commands        # /commit, /commit-push-pr
+core          code-simplifier        # refino de código recém-alterado
+core          claude-md-management   # mantém CLAUDE.md enxuto e atualizado
+core          claude-code-setup      # sugere automações específicas por repositório
+core          hookify                # cria hooks novos a partir de linguagem natural
+core          context7               # documentação atualizada de libs/frameworks de qualquer stack
+
+security      security-guidance      # padrões perigosos + review do diff + review no commit (dependência do dev-squad)
+security      claude-security        # varredura multi-agente de vulnerabilidades
+
+integrations  semgrep                # SAST em tempo real (semgrep login)
+integrations  sonatype-guide         # inteligência de dependências/supply chain
+integrations  github                 # MCP do GitHub (token)
+integrations  playwright             # E2E/browser
+integrations  terraform              # MCP Terraform
+integrations  sentry                 # erros de produção

@@ -1,0 +1,10 @@
+# managed-by: dev-squad (bootstrap-stack)
+node_modules
+.next
+.git
+.env*
+coverage
+playwright-report
+test-results
+.lighthouseci
+Dockerfile

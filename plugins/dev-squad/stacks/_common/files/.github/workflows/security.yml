@@ -1,0 +1,79 @@
+# Gerado por dev-squad. Gates de segurança independentes de stack, em todo PR:
+# segredos, SAST, IaC (Dockerfile/K8s/Helm/Terraform), licenças e actions fixadas por SHA.
+name: security
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+permissions:
+  contents: read
+jobs:
+  secrets:
+    name: security / secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks (histórico completo)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --no-banner --redact
+
+  sast:
+    name: security / sast
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:1.188.0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: semgrep scan --config p/default --error --metrics off
+
+  iac:
+    name: security / iac
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Misconfiguração em IaC (falha em HIGH/CRITICAL)
+        # Exceções: .trivyignore com o ID da checagem e o motivo em comentário.
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:0.76.1 \
+            config --exit-code 1 --severity HIGH,CRITICAL --skip-dirs node_modules,.venv,target,vendor .
+
+  licenses:
+    name: security / licenses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Licenças das dependências (falha em forbidden/restricted)
+        # Categorias ajustáveis em trivy.yaml (seção license:). A imagem também é verificada no delivery.
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:0.76.1 \
+            fs --scanners license --exit-code 1 --severity HIGH,CRITICAL .
+
+  pins:
+    name: security / pins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Actions fixadas por SHA completo
+        shell: python3 {0}
+        run: |
+          import pathlib, re, sys
+          uses = re.compile(r"^\s*(?:-\s+)?uses:\s*([A-Za-z0-9][\w.-]*/[\w./-]+)@([^\s#]+)", re.M)
+          bad = []
+          for wf in sorted(pathlib.Path(".github").rglob("*.y*ml")):
+              for action, ref in uses.findall(wf.read_text(encoding="utf-8")):
+                  if not re.fullmatch(r"[0-9a-f]{40}", ref):
+                      bad.append(f"{wf}: {action}@{ref}")
+          print("\n".join(bad) or "ok: todas as actions fixadas por SHA")
+          sys.exit(1 if bad else 0)

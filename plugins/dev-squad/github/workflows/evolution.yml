@@ -1,0 +1,28 @@
+# managed-by: dev-squad (setup-github). Remova esta linha para assumir o arquivo.
+# Registro de dívida técnica e de descontinuações (docs/evolution/). Falha com marcador de dívida no código que
+# cite item inexistente ou já pago, sunset vencido sem remoção, ou operação deprecated no OpenAPI sem registro.
+name: evolution
+on:
+  pull_request:
+  push:
+    branches: [{{DEFAULT_BRANCH}}]
+  schedule:
+    - cron: "23 11 * * 1"
+permissions:
+  contents: read
+jobs:
+  check:
+    name: evolution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Dívida e descontinuações
+        run: |
+          set +e
+          python3 .github/squad/evolution.py --write
+          rc=$?
+          set -e
+          cat docs/evolution/README.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"

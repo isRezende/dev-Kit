@@ -1,0 +1,15 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "dev-workspace",
+  "description": "Workspace agnóstica de linguagem: time virtual de engenharia, decisão de stack orientada a requisitos e bootstrap por stack.",
+  "owner": {
+    "name": "dev-workspace maintainers"
+  },
+  "plugins": [
+    {
+      "name": "dev-squad",
+      "source": "./plugins/dev-squad",
+      "description": "Time virtual (produto, arquitetura, tech lead, engenharia, QA, AppSec, SRE, dados), /kickoff, /stack-advisor com ADR, bootstrap dinâmico por stack e guardrails de segurança."
+    }
+  ]
+}

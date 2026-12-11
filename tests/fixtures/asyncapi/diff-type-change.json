@@ -1,0 +1,39 @@
+{
+  "changes": [
+    {
+      "action": "edit",
+      "path": "/components/schemas/ExemploCriadoPayload/properties/nome/type",
+      "before": "string",
+      "after": "integer",
+      "type": "unclassified"
+    },
+    {
+      "action": "edit",
+      "path": "/components/messages/ExemploCriado/payload/properties/nome/type",
+      "before": "string",
+      "after": "integer",
+      "type": "unclassified"
+    },
+    {
+      "action": "edit",
+      "path": "/operations/publicarExemploCriado/messages/0/payload/properties/nome/type",
+      "before": "string",
+      "after": "integer",
+      "type": "unclassified"
+    },
+    {
+      "action": "edit",
+      "path": "/operations/publicarExemploCriado/channel/messages/exemploCriado/payload/properties/nome/type",
+      "before": "string",
+      "after": "integer",
+      "type": "unclassified"
+    },
+    {
+      "action": "edit",
+      "path": "/channels/exemploCriado/messages/exemploCriado/payload/properties/nome/type",
+      "before": "string",
+      "after": "integer",
+      "type": "unclassified"
+    }
+  ]
+}

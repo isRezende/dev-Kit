@@ -1,0 +1,89 @@
+# managed-by: dev-squad (setup-github). Remova esta linha para assumir o arquivo.
+# Issue com label squad:implement -> branch -> Claude (TDD, commit local) -> push e PR pelo workflow.
+# Quem aplica a label atesta o conteúdo da issue: o texto vira instrução para o agente.
+name: squad-implement
+on:
+  issues:
+    types: [labeled]
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  id-token: write
+concurrency:
+  group: squad-implement-${{ github.event.issue.number }}
+  cancel-in-progress: false
+jobs:
+  implement:
+    name: squad / implement
+    if: github.event.label.name == 'squad:implement' && !github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      {{APP_TOKEN_STEP}}
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      {{TOOLCHAIN_STEPS}}
+      - name: Preparar branch e contexto da issue
+        id: prep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          mkdir -p .squad
+          gh issue view "$ISSUE" --json number,title,body,labels,milestone,comments > .squad/issue.json
+          slug=$(jq -r '.title' .squad/issue.json | iconv -f utf-8 -t ascii//TRANSLIT | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | cut -c1-40 | sed 's/^-*//;s/-*$//')
+          branch="squad/${ISSUE}-${slug:-task}"
+          git switch -c "$branch"
+          git config user.name "dev-squad"
+          git config user.email "dev-squad@users.noreply.github.com"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          gh issue edit "$ISSUE" --add-label squad:in-progress --remove-label squad:blocked || true
+      - name: Claude implementa (TDD)
+        uses: anthropics/claude-code-action@v1
+        with:
+          {{CLAUDE_AUTH}}
+          plugin_marketplaces: |
+            {{MARKETPLACES}}
+          plugins: |
+            {{PLUGINS}}
+          settings: .github/squad/ci-implement-settings.json
+          prompt: "/dev-squad:implement-issue ${{ github.event.issue.number }} --ci"
+          claude_args: "--max-turns 80"
+      - name: Publicar branch e abrir PR
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.SQUAD_PAT || github.token }}
+          USING_FALLBACK: ${{ steps.app-token.outputs.token == '' && secrets.SQUAD_PAT == '' }}
+          ISSUE: ${{ github.event.issue.number }}
+          BRANCH: ${{ steps.prep.outputs.branch }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ -z "$(git log --oneline "origin/${BASE}..HEAD")" ]; then
+            echo "::error::Nenhum commit produzido para a issue #${ISSUE}."; exit 1
+          fi
+          test -s .squad/pr-title.txt || { echo "::error::.squad/pr-title.txt ausente"; exit 1; }
+          test -s .squad/pr-body.md || { echo "::error::.squad/pr-body.md ausente"; exit 1; }
+          if [ "$USING_FALLBACK" = "true" ]; then
+            echo "::warning::Sem GitHub App/PAT: o CI não dispara automaticamente no PR (limitação do GITHUB_TOKEN)."
+          fi
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
+          gh pr create --base "$BASE" --head "$BRANCH" --title "$(head -n1 .squad/pr-title.txt)" \
+            --body-file .squad/pr-body.md --label squad:generated
+          gh issue edit "$ISSUE" --remove-label squad:implement --remove-label squad:in-progress --add-label squad:in-review
+      - name: Sinalizar falha na issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue edit "$ISSUE" --remove-label squad:implement --remove-label squad:in-progress --add-label squad:blocked || true
+          {
+            echo "dev-squad: a implementação não foi concluída."
+            if [ -s .squad/blocked.md ]; then echo; cat .squad/blocked.md; fi
+            echo
+            echo "Log: ${RUN_URL}. Ajuste a issue e aplique \`squad:implement\` de novo."
+          } > "$RUNNER_TEMP/blocked.md"
+          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/blocked.md"

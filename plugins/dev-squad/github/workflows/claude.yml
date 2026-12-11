@@ -1,0 +1,36 @@
+# managed-by: dev-squad (setup-github). Remova esta linha para assumir o arquivo.
+# Modo interativo: responde a @claude em issues e PRs (só usuários com write).
+name: claude
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+  actions: read
+jobs:
+  claude:
+    name: claude / interactive
+    if: contains(github.event.comment.body || github.event.review.body || '', '@claude')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      {{TOOLCHAIN_STEPS}}
+      - uses: anthropics/claude-code-action@v1
+        with:
+          {{CLAUDE_AUTH}}
+          plugin_marketplaces: |
+            {{MARKETPLACES}}
+          plugins: |
+            {{PLUGINS}}
+          settings: .github/squad/ci-implement-settings.json
+          claude_args: "--max-turns 40"

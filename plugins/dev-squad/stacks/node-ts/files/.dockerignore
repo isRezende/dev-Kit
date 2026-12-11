@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+.squad
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+node_modules
+.venv
+target
+build
+dist
+coverage
